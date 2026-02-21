@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>❤️</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    html,body{height:100%;margin:0;font-family: 'Poppins', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial}
+    body{background: linear-gradient(180deg,#7dd3fc 0%, #f3d6ee 60%, #fbdbe8 100%);overflow:hidden}
+    .stage{position:relative;width:100%;height:100vh;overflow:hidden;z-index:1}
+
+    .balloon{position:absolute;bottom:-260px;display:block;pointer-events:none;z-index:4}
+    .bob{display:flex;align-items:center;justify-content:center;border-radius:50% 50% 50% 50%;
+      box-shadow:0 8px 20px rgba(0,0,0,0.18);}
+    .string{position:absolute;bottom:-56px;left:50%;width:2px;height:60px;background:rgba(0,0,0,0.08);transform:translateX(-50%)}
+
+    @keyframes rise {0%{transform: translateY(0)}100%{transform: translateY(-140vh)}}
+    @keyframes sway {0%{transform: translateX(0)}25%{transform: translateX(8px)}50%{transform: translateX(0)}75%{transform: translateX(-8px)}100%{transform: translateX(0)}}
+    @keyframes popPulse{0%{transform: scale(1);opacity:1}60%{transform: scale(1.25);opacity:1}100%{transform: scale(0);opacity:0}}
+
+    /* tiny particle for burst */
+    .particle{position:absolute;border-radius:50%;pointer-events:none;z-index:6}
+    @keyframes particleAnim{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--dx,0), var(--dy,0)) scale(0.6);opacity:0}}
+
+    .heart{position:absolute;width:20px;height:20px;background:red;transform:rotate(45deg);opacity:1;z-index:5}
+    .heart::before, .heart::after{content:'';position:absolute;width:20px;height:20px;background:inherit;border-radius:50%}
+    .heart::before{top:-10px;left:0}
+    .heart::after{left:-10px;top:0}
+    @keyframes fall {0%{transform: translateY(0) rotate(0) scale(1);opacity:1}100%{transform: translateY(120vh) rotate(360deg) scale(0.9);opacity:0}}
+
+    .final{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .9s ease, visibility .2s linear;z-index:9999}
+    .final.show{opacity:1;visibility:visible;pointer-events:auto}
+    .message{background:rgba(255,255,255,0.98);padding:28px 36px;border-radius:16px;box-shadow:0 20px 60px rgba(239,68,68,0.12);font-size:56px;font-weight:800;color:#ef4444;text-align:center;letter-spacing:2px;font-family:'Poppins', system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;transform:translateY(0);animation:finalPop .9s cubic-bezier(.2,.9,.2,1) forwards}
+    @keyframes finalPop{0%{opacity:0;transform:scale(0.86) translateY(8px);filter:blur(2px)}60%{opacity:1;transform:scale(1.06) translateY(-6px);filter:blur(0)}100%{transform:scale(1) translateY(0)}}
+
+    @media (max-width:600px){.message{font-size:28px;padding:18px 22px}}
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage" aria-hidden="false"></div>
+
+  <div class="final" id="final">
+    <div class="message">Minh thương em</div>
+  </div>
+
+  <script>
+  (function(){
+    const stage = document.getElementById('stage');
+    const final = document.getElementById('final');
+
+    const BALLOON_COUNT = 36; // number of balloons
+    const COLORS = ['#ff7ab6','#ffd166','#90ee90','#7dd3fc','#9b7ffd','#ffad5a','#ff6b6b','#ff9bd8'];
+    const HEART_COLORS = ['#ff6b6b','#ff7ab6','#ffd166','#ff9bd8','#ffb4a2'];
+
+    // WebAudio: small pop sound (no external file)
+    const audioCtx = typeof AudioContext !== 'undefined' ? new AudioContext() : null;
+    function playPop(){
+      if (!audioCtx) return;
+      const bufferSize = 2 * audioCtx.sampleRate;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      // white-noise burst
+      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+      const src = audioCtx.createBufferSource(); src.buffer = buffer;
+      const gain = audioCtx.createGain(); gain.gain.value = 0.25;
+      src.connect(gain); gain.connect(audioCtx.destination);
+      src.start();
+      setTimeout(()=>{ try{src.stop()}catch(e){} }, 120);
+    }
+
+    function createBalloon(i){
+      const wrapper = document.createElement('div'); wrapper.className = 'balloon';
+      const sizeW = Math.round(52 + Math.random()*72);
+      const sizeH = Math.round(sizeW * (1.08 + Math.random()*0.38));
+      const left = Math.random() * 92; // vw
+      wrapper.style.left = left + 'vw'; wrapper.style.width = sizeW + 'px'; wrapper.style.height = sizeH + 'px';
+
+      const bob = document.createElement('div'); bob.className = 'bob';
+      bob.style.width = '100%'; bob.style.height = '100%';
+      const color = COLORS[Math.floor(Math.random()*COLORS.length)];
+      bob.style.background = `radial-gradient(circle at 35% 25%, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.15) 18%, ${color} 60%)`;
+
+      const s = document.createElement('div'); s.className='string';
+
+      const dur = 6 + Math.random()*9; // 6 - 15s
+      wrapper.style.animation = `rise ${dur}s linear forwards`;
+      const swayDur = 2 + Math.random()*3; bob.style.animation = `sway ${swayDur}s ease-in-out ${Math.random()*1}s infinite`;
+
+      wrapper.appendChild(bob); wrapper.appendChild(s);
+
+      // two safeties to trigger pop: animationend OR timeout OR position check
+      let popped = false;
+      function triggerPop(){ if(popped) return; popped=true; popBalloon(wrapper,bob); }
+
+      // timeout fallback
+      const t = setTimeout(()=> triggerPop(), dur*1000 + 120);
+
+      // also listen animationend (some browsers fire it)
+      wrapper.addEventListener('animationend', ()=>{ triggerPop(); clearTimeout(t); });
+
+      // also check position via polling, in case of layout differences
+      const checkInterval = setInterval(()=>{
+        try{
+          const rect = wrapper.getBoundingClientRect();
+          const stageRect = stage.getBoundingClientRect();
+          if (rect.top <= stageRect.top + 6){ triggerPop(); clearInterval(checkInterval); clearTimeout(t); }
+        }catch(e){/* ignore */}
+      }, 120);
+
+      stage.appendChild(wrapper);
+    }
+
+    function popBalloon(wrapper, bob){
+      if (!wrapper) return;
+      // visual pop: small burst particles + many hearts
+      const rect = wrapper.getBoundingClientRect(); const stageRect = stage.getBoundingClientRect();
+      const originX = rect.left + rect.width/2 - stageRect.left; const originY = rect.top + rect.height/2 - stageRect.top;
+
+      // particles
+      const particleCount = 14 + Math.floor(Math.random()*10);
+      for(let i=0;i<particleCount;i++){
+        const p = document.createElement('div'); p.className='particle';
+        const s = 6 + Math.random()*12; p.style.width = s+'px'; p.style.height = s+'px';
+        p.style.background = (Math.random()>0.5? 'rgba(255,255,255,0.95)':'rgba(255,255,255,0.85)');
+        const angle = Math.random()*Math.PI*2; const speed = 40 + Math.random()*160;
+        const dx = Math.cos(angle)*speed + (Math.random()-0.5)*20; const dy = Math.sin(angle)*speed + (Math.random()-0.5)*20;
+        p.style.left = originX + 'px'; p.style.top = originY + 'px';
+        p.style.setProperty('--dx', dx+'px'); p.style.setProperty('--dy', dy+'px');
+        p.style.animation = `particleAnim ${0.9 + Math.random()*0.8}s cubic-bezier(.2,.9,.2,1) forwards`;
+        stage.appendChild(p);
+        p.addEventListener('animationend', ()=>p.remove());
+      }
+
+      // hearts falling
+      const heartCount = 10 + Math.floor(Math.random()*16); // many hearts
+      for(let i=0;i<heartCount;i++){
+        const heart = document.createElement('div'); heart.className='heart';
+        const c = HEART_COLORS[Math.floor(Math.random()*HEART_COLORS.length)]; heart.style.background = c;
+        const offsetX = (Math.random()*240 - 120); heart.style.left = originX + offsetX + 'px';
+        heart.style.top = originY + (Math.random()*40 - 20) + 'px';
+        const scale = 0.7 + Math.random()*1.5; heart.style.width = Math.round(12*scale)+'px'; heart.style.height = Math.round(12*scale)+'px';
+        const delay = Math.random()*0.25; const dur = 3 + Math.random()*3.2;
+        heart.style.animation = `fall ${dur}s linear ${delay}s forwards`;
+        stage.appendChild(heart);
+        heart.addEventListener('animationend', ()=>heart.remove());
+      }
+
+      // small bob pop pulse
+      if (bob){ bob.style.animation = 'popPulse .36s ease forwards'; }
+
+      // play pop sound
+      try{ // resume context on user gesture required in some browsers
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      }catch(e){}
+      playPop();
+
+      // finally remove wrapper after a short delay
+      setTimeout(()=>{ try{ wrapper.remove(); }catch(e){} }, 420);
+    }
+
+    // spawn balloon burst
+    function burstCreate(){ for(let i=0;i<BALLOON_COUNT;i++){ setTimeout(()=>createBalloon(i), Math.random()*9000); }}
+
+    // start
+    burstCreate();
+
+    // final message after 30s
+    const SHOW_MS = 30000;
+    setTimeout(()=>{ final.classList.add('show'); stage.style.transition='opacity 1s ease'; stage.style.opacity='0.06'; }, SHOW_MS);
+
+    // click to reveal sooner
+    stage.addEventListener('click', ()=>{ final.classList.add('show'); stage.style.opacity='0.06'; try{ if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }catch(e){} });
+
+    // keyboard: ESC hides message
+    document.addEventListener('keydown', (e)=>{ if (e.key === 'Escape') { final.classList.remove('show'); stage.style.opacity='1'; } });
+
+    // accessibility: prefer-reduced-motion -> stop animations
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (mq.matches){ document.querySelectorAll('.balloon').forEach(b=>b.style.animation='none'); }
+
+  })();
+  </script>
+</body>
+</html>
